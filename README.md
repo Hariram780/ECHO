@@ -46,6 +46,15 @@ On the first visit, `app.js` copies the sample notes into `localStorage` under t
 
 Data flow: a question or a new note becomes a word list, every stored note is scored, the closest note is quoted, and older overlaps are listed beside it. Nothing leaves the machine.
 
+## Additional frontend features
+
+- **Light & Dark Field Mode**: Toggle between warm archival paper and dark mode (persisted under `echo-theme`).
+- **Live Notebook Overview**: At-a-glance counts for total notes, projects, decisions & fixes, pinned notes, and user-added notes.
+- **Ask Enhancements**: Match-strength indicator, matched keyword pills, recent question history (`echo-history`), one-click quote copying, and `/` keyboard shortcut to focus search.
+- **Drafting Tools**: Quick note templates (Bug, Decision, Meeting), live character counter, and live overlap preview while typing.
+- **Note Reader & Editor Modal**: Click **Read & connections** (or **Open**) on any note to read the full text, pin/unpin it, edit user notes (or copy & edit sample notes), and explore overlapping notes discovered by Echo.
+- **Library Filtering, Timeline & Backups**: Filter by search text, project, kind, pinned status, or user-added status; sort by newest, oldest, or title; switch between **Cards** and **Timeline** views; and **Export JSON**, **Export MD**, or **Import JSON**.
+
 ## Sample walkthrough
 
 The sample library has two projects that share a wake-up failure. **Silt** (March 2026) recorded a fix. **Gleam** (November 2026) has the same shape of failure and does not record a fix. A Gleam question shares more words with the Gleam bug report, so that report is the answer. The Silt fix is older and is not the closest match, so it shows under Forgotten knowledge even though the question never said "Silt".
