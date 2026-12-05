@@ -1,0 +1,320 @@
+:root {
+  --bg: #e7e1d4;
+  --card: #fbf8f2;
+  --ink: #221c16;
+  --muted: #4e453c;
+  --line: #d9d0c0;
+  --pine: #234237;
+  --pine-ink: #f6f3ea;
+  --copper: #7d3b16;
+  --forget: #f8f1e4;
+  --mark: #f2d48a;
+  --danger: #7a2e2e;
+  --shadow: 0 1px 0 rgba(34, 28, 22, 0.04);
+}
+
+* { box-sizing: border-box; }
+
+html { font-size: 17px; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+}
+
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1.75rem 1.25rem 3rem;
+}
+
+.skip {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.75rem;
+  transform: translateY(-150%);
+  background: var(--card);
+  color: var(--ink);
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line);
+  z-index: 2;
+}
+
+.skip:focus { transform: none; }
+
+.mast {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #cfc4b0;
+}
+
+.kicker {
+  margin: 0 0 0.2rem;
+  color: var(--copper);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+h1, h2, h3 {
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+h1 {
+  margin: 0;
+  font-size: 2.6rem;
+  letter-spacing: -0.02em;
+}
+
+h2 { margin: 0 0 0.75rem; font-size: 1.45rem; }
+
+h3 { margin: 0.15rem 0 0.4rem; font-size: 1.12rem; }
+
+.lede, .help, .hint, .meta, .foot p {
+  color: var(--muted);
+}
+
+.lede { margin: 0.55rem 0 0; max-width: 42rem; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 1.25rem 1.5rem;
+  align-items: start;
+}
+
+.primary { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 1rem 1.1rem 1.1rem;
+}
+
+.answer-card { border-top: 4px solid var(--pine); }
+
+.forgotten h2 { color: var(--copper); }
+
+label, .label, .filter-label {
+  display: block;
+  margin: 0.75rem 0 0.3rem;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.ask-row label, form > label:first-of-type { margin-top: 0; }
+
+input, textarea, select, button {
+  font: inherit;
+  color: inherit;
+}
+
+input, textarea, select {
+  width: 100%;
+  background: #fff;
+  border: 1px solid #cfc6b6;
+  border-radius: 6px;
+  padding: 0.5rem 0.65rem;
+}
+
+textarea { min-height: 8.5rem; resize: vertical; }
+
+.ask-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.ask-row input { flex: 1; min-width: 0; }
+
+button {
+  background: var(--pine);
+  color: var(--pine-ink);
+  border: 1px solid var(--pine);
+  border-radius: 6px;
+  padding: 0.5rem 0.9rem;
+  cursor: pointer;
+}
+
+button:hover { background: #1b352c; }
+
+.example, #reset-library, #reset-cancel, .delete {
+  background: transparent;
+  color: var(--ink);
+  border-color: #c9bfae;
+}
+
+.example:hover, #reset-library:hover, #reset-cancel:hover, .delete:hover {
+  background: rgba(34, 28, 22, 0.05);
+}
+
+.delete { color: var(--danger); border-color: #e0c8c2; }
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.example {
+  border-radius: 6px;
+  padding: 0.4rem 0.7rem;
+  text-align: left;
+  width: 100%;
+}
+
+#ask-form > label { margin-top: 0; }
+
+:focus { outline: none; }
+
+:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+
+.help, .hint, .meta, .shared, .why, .source, .form-error {
+  margin: 0.45rem 0 0;
+}
+
+.form-error { color: var(--danger); min-height: 1.2em; }
+
+.form-error:empty, .help:empty { display: none; }
+
+blockquote {
+  margin: 0.7rem 0 0;
+  padding: 0.65rem 0.85rem;
+  background: rgba(35, 66, 55, 0.06);
+  border-left: 3px solid var(--pine);
+}
+
+.forget-card blockquote {
+  background: rgba(125, 59, 22, 0.06);
+  border-left-color: var(--copper);
+}
+
+blockquote p { margin: 0; }
+
+blockquote p + p { margin-top: 0.45rem; }
+
+cite { font-style: normal; font-weight: 700; }
+
+time { white-space: nowrap; }
+
+h3, blockquote, .why, .source { overflow-wrap: anywhere; }
+
+mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 0.12em;
+}
+
+.shared { font-size: 0.92rem; }
+
+.why { margin-top: 0.65rem; }
+
+.forget-list { display: flex; flex-direction: column; gap: 0.75rem; }
+
+.forget-card {
+  background: var(--forget);
+  border: 1px solid #eadcc6;
+  border-left: 4px solid var(--copper);
+  border-radius: 8px;
+  padding: 0.85rem 1rem 1rem;
+}
+
+.meta {
+  margin: 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.01em;
+}
+
+.you {
+  display: inline-block;
+  margin-left: 0.4rem;
+  color: var(--pine);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.library { grid-column: 1 / -1; min-width: 0; }
+
+.library-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.library-head h2 { margin-bottom: 0.15rem; }
+
+.library-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: end;
+}
+
+.filter-label { margin: 0; }
+
+.library-tools input { width: 14rem; }
+
+.notes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.note {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.85rem 0.95rem 0.95rem;
+  min-width: 0;
+}
+
+.note p { margin: 0.35rem 0 0; overflow-wrap: anywhere; }
+
+.note-actions { margin-top: 0.7rem; }
+
+.warning {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.75rem;
+  background: #f8e7c8;
+  border: 1px solid #e2c48a;
+  border-radius: 6px;
+}
+
+.foot {
+  margin-top: 1.5rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #cfc4b0;
+}
+
+.foot p { margin: 0; font-size: 0.92rem; }
+
+.noscript {
+  max-width: 40rem;
+  margin: 1rem auto;
+  padding: 0 1rem;
+}
+
+.is-hidden { display: none !important; }
+
+@media (max-width: 900px) {
+  .layout, .notes { grid-template-columns: 1fr; }
+  .library-tools input { width: 100%; }
+}

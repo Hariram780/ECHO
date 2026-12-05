@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Echo · Quellovar</title>
+  <meta name="description" content="Echo is a local notebook for a fictional company. It answers from stored notes and surfaces older overlapping notes.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#question">Skip to the question</a>
+  <div class="page">
+    <header class="mast">
+      <p class="kicker">Quellovar Instruments</p>
+      <h1>Echo</h1>
+      <p class="lede">A notebook for a fictional field-instrument company. Ask in plain language. Echo quotes a stored note, names that note, and can surface an older note you did not name.</p>
+    </header>
+
+    <p id="storage-warning" class="warning is-hidden" role="status"></p>
+
+    <main class="layout">
+      <div class="primary">
+        <section class="card" aria-labelledby="ask-heading">
+          <h2 id="ask-heading">Ask the library</h2>
+          <form id="ask-form" autocomplete="off">
+            <label for="question">Question</label>
+            <div class="ask-row">
+              <input id="question" name="question" type="text" maxlength="240" placeholder="Ask about a meeting, a decision, or a project issue">
+              <button type="submit">Ask</button>
+            </div>
+          </form>
+          <p class="label" id="examples-label">Try a question</p>
+          <div class="examples" role="group" aria-labelledby="examples-label">
+            <button type="button" class="example">Why does the Gleam session drop after the probe wakes?</button>
+            <button type="button" class="example">What decision was made about lengthening the sleep timer?</button>
+            <button type="button" class="example">When is the office picnic?</button>
+          </div>
+        </section>
+
+        <section class="card answer-card" aria-labelledby="answer-heading">
+          <h2 id="answer-heading">Answer</h2>
+          <div id="answer-body" aria-live="polite">
+            <p class="hint">Ask a question, or save a note, and the closest matching excerpt will appear here.</p>
+          </div>
+        </section>
+
+        <section class="forgotten" aria-labelledby="forgotten-heading">
+          <h2 id="forgotten-heading">Forgotten knowledge</h2>
+          <div id="forgotten-body" aria-live="polite">
+            <p class="hint">Older notes that overlap a question or a new note, but were not the closest match, will show up here.</p>
+          </div>
+        </section>
+      </div>
+
+      <aside class="card secondary" aria-labelledby="add-heading">
+        <h2 id="add-heading">Add a note</h2>
+        <p class="help">Saved in this browser only. You can delete notes you add. Sample notes stay until you reset the library.</p>
+        <form id="add-form" autocomplete="off">
+          <label for="note-title">Title</label>
+          <input id="note-title" name="title" type="text" maxlength="140" placeholder="Short title">
+
+          <label for="note-project">Project</label>
+          <input id="note-project" name="project" type="text" maxlength="40" list="projects" placeholder="Gleam">
+          <datalist id="projects"></datalist>
+
+          <label for="note-kind">Kind</label>
+          <select id="note-kind" name="kind">
+            <option>Meeting</option>
+            <option>Decision</option>
+            <option>Project update</option>
+            <option selected>Bug report</option>
+            <option>Lesson</option>
+          </select>
+
+          <label for="note-body">Note</label>
+          <textarea id="note-body" name="body" maxlength="2000" placeholder="What was said, decided, or found"></textarea>
+
+          <p id="form-error" class="form-error" role="alert"></p>
+          <button type="submit">Save note</button>
+          <p id="save-status" class="help" role="status"></p>
+        </form>
+      </aside>
+
+      <section class="library" aria-labelledby="library-heading">
+        <div class="library-head">
+          <div>
+            <h2 id="library-heading">Library</h2>
+            <p id="library-count" class="help"></p>
+          </div>
+          <div class="library-tools">
+            <label class="filter-label" for="filter">Filter</label>
+            <input id="filter" type="search" placeholder="Filter notes" autocomplete="off">
+            <button type="button" id="reset-library">Reset library</button>
+            <button type="button" id="reset-cancel" class="is-hidden">Cancel</button>
+          </div>
+        </div>
+        <p id="reset-help" class="help is-hidden">This removes notes you added and restores the sample library.</p>
+        <p id="library-status" class="help" role="status"></p>
+        <div id="library-list" class="notes"></div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>Notes stay in this browser under the key echo-notes. Nothing is sent to a server. Quellovar Instruments and everyone named in the sample notes are fictional.</p>
+    </footer>
+  </div>
+  <noscript>
+    <p class="noscript">Echo needs JavaScript to show the notebook. It still does not call a server.</p>
+  </noscript>
+  <script src="app.js"></script>
+</body>
+</html>
