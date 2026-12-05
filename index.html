@@ -3,49 +3,124 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Echo · Quellovar</title>
-  <meta name="description" content="Echo is a local notebook for a fictional company. It answers from stored notes and surfaces older overlapping notes.">
+  <title>Echo · Quellovar Field Notebook</title>
+  <meta name="description" content="Echo is a local-first field notebook for Quellovar Instruments. It answers from stored notes by quoting exact sentences and surfaces older overlapping notes.">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <a class="skip" href="#question">Skip to the question</a>
+
   <div class="page">
     <header class="mast">
-      <p class="kicker">Quellovar Instruments</p>
-      <h1>Echo</h1>
-      <p class="lede">A notebook for a fictional field-instrument company. Ask in plain language. Echo quotes a stored note, names that note, and can surface an older note you did not name.</p>
+      <div class="mast-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="36" height="36" fill="none">
+              <rect x="2" y="2" width="32" height="32" rx="9" fill="currentColor" fill-opacity="0.1"/>
+              <path d="M9 18h4l2.5-6 4 12 3-8 2 2h2.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="27" cy="10" r="2.2" fill="var(--copper)"/>
+            </svg>
+          </div>
+          <div>
+            <p class="kicker">Quellovar Instruments · TRIVORA 2026</p>
+            <h1>Echo</h1>
+          </div>
+        </div>
+
+        <div class="mast-actions">
+          <span class="pill pill-offline" title="All data stays in your browser's localStorage">
+            <span class="dot" aria-hidden="true"></span>
+            Offline · Local only
+          </span>
+          <button type="button" id="theme-toggle" class="btn-ghost" aria-pressed="false" title="Toggle light or dark field mode">
+            <span class="theme-icon" aria-hidden="true">◐</span>
+            <span id="theme-label">Dark mode</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="lede">A zero-server field-instrument notebook. Ask in plain language—Echo quotes the closest stored note verbatim, shows exact word overlaps, and surfaces forgotten older notes you did not name.</p>
+
+      <div id="stats-bar" class="stats-bar" aria-label="Notebook overview">
+        <div class="stat-chip">
+          <span class="stat-value" id="stat-total">0</span>
+          <span class="stat-label">Total notes</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-value" id="stat-projects">0</span>
+          <span class="stat-label">Projects</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-value" id="stat-fixes">0</span>
+          <span class="stat-label">Decisions &amp; fixes</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-value" id="stat-pinned">0</span>
+          <span class="stat-label">Pinned</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-value" id="stat-added">0</span>
+          <span class="stat-label">Added by you</span>
+        </div>
+      </div>
     </header>
 
     <p id="storage-warning" class="warning is-hidden" role="status"></p>
 
     <main class="layout">
       <div class="primary">
-        <section class="card" aria-labelledby="ask-heading">
-          <h2 id="ask-heading">Ask the library</h2>
+        <section class="card ask-card" aria-labelledby="ask-heading">
+          <div class="card-head">
+            <h2 id="ask-heading">Ask the library</h2>
+            <span class="kbd-hint" aria-hidden="true"><kbd>/</kbd> to focus</span>
+          </div>
           <form id="ask-form" autocomplete="off">
             <label for="question">Question</label>
             <div class="ask-row">
-              <input id="question" name="question" type="text" maxlength="240" placeholder="Ask about a meeting, a decision, or a project issue">
-              <button type="submit">Ask</button>
+              <div class="input-wrap">
+                <input id="question" name="question" type="text" maxlength="240" placeholder="Ask about a meeting, a decision, or a project issue">
+                <button type="button" id="clear-question" class="icon-clear is-hidden" aria-label="Clear question" title="Clear question">×</button>
+              </div>
+              <button type="submit" class="btn-primary">Ask Echo</button>
             </div>
           </form>
-          <p class="label" id="examples-label">Try a question</p>
-          <div class="examples" role="group" aria-labelledby="examples-label">
-            <button type="button" class="example">Why does the Gleam session drop after the probe wakes?</button>
-            <button type="button" class="example">What decision was made about lengthening the sleep timer?</button>
-            <button type="button" class="example">When is the office picnic?</button>
+
+          <div class="examples-wrap">
+            <p class="label" id="examples-label">Try a question</p>
+            <div class="examples" role="group" aria-labelledby="examples-label">
+              <button type="button" class="example">Why does the Gleam session drop after the probe wakes?</button>
+              <button type="button" class="example">What decision was made about lengthening the sleep timer?</button>
+              <button type="button" class="example">When is the office picnic?</button>
+            </div>
+          </div>
+
+          <div id="recent-wrap" class="recent-wrap is-hidden">
+            <div class="recent-head">
+              <p class="label" id="recent-label">Recent questions</p>
+              <button type="button" id="clear-history" class="btn-link">Clear</button>
+            </div>
+            <div id="recent-queries" class="chip-row" role="group" aria-labelledby="recent-label"></div>
           </div>
         </section>
 
         <section class="card answer-card" aria-labelledby="answer-heading">
-          <h2 id="answer-heading">Answer</h2>
+          <div class="card-head">
+            <h2 id="answer-heading">Answer</h2>
+            <div id="answer-actions" class="card-actions is-hidden">
+              <button type="button" id="copy-answer" class="btn-ghost btn-sm">Copy quote</button>
+              <button type="button" id="open-answer-note" class="btn-ghost btn-sm">Open note</button>
+            </div>
+          </div>
           <div id="answer-body" aria-live="polite">
             <p class="hint">Ask a question, or save a note, and the closest matching excerpt will appear here.</p>
           </div>
         </section>
 
         <section class="forgotten" aria-labelledby="forgotten-heading">
-          <h2 id="forgotten-heading">Forgotten knowledge</h2>
+          <div class="section-head">
+            <h2 id="forgotten-heading">Forgotten knowledge</h2>
+            <span id="forgotten-count" class="count-pill is-hidden">0</span>
+          </div>
           <div id="forgotten-body" aria-live="polite">
             <p class="hint">Older notes that overlap a question or a new note, but were not the closest match, will show up here.</p>
           </div>
@@ -53,30 +128,53 @@
       </div>
 
       <aside class="card secondary" aria-labelledby="add-heading">
-        <h2 id="add-heading">Add a note</h2>
-        <p class="help">Saved in this browser only. You can delete notes you add. Sample notes stay until you reset the library.</p>
+        <div class="card-head">
+          <h2 id="add-heading">Add a note</h2>
+          <span class="badge-soft">Local</span>
+        </div>
+        <p class="help">Saved in this browser only. You can pin, edit, export, or delete notes you add.</p>
+
+        <div class="template-row" aria-label="Quick note templates">
+          <span class="template-label">Template:</span>
+          <button type="button" class="chip-btn" data-template="Bug report">Bug</button>
+          <button type="button" class="chip-btn" data-template="Decision">Decision</button>
+          <button type="button" class="chip-btn" data-template="Meeting">Meeting</button>
+        </div>
+
         <form id="add-form" autocomplete="off">
           <label for="note-title">Title</label>
-          <input id="note-title" name="title" type="text" maxlength="140" placeholder="Short title">
+          <input id="note-title" name="title" type="text" maxlength="140" placeholder="Short descriptive title">
 
-          <label for="note-project">Project</label>
-          <input id="note-project" name="project" type="text" maxlength="40" list="projects" placeholder="Gleam">
-          <datalist id="projects"></datalist>
+          <div class="form-grid-2">
+            <div>
+              <label for="note-project">Project</label>
+              <input id="note-project" name="project" type="text" maxlength="40" list="projects" placeholder="Gleam">
+              <datalist id="projects"></datalist>
+            </div>
+            <div>
+              <label for="note-kind">Kind</label>
+              <select id="note-kind" name="kind">
+                <option>Meeting</option>
+                <option>Decision</option>
+                <option>Project update</option>
+                <option selected>Bug report</option>
+                <option>Lesson</option>
+              </select>
+            </div>
+          </div>
 
-          <label for="note-kind">Kind</label>
-          <select id="note-kind" name="kind">
-            <option>Meeting</option>
-            <option>Decision</option>
-            <option>Project update</option>
-            <option selected>Bug report</option>
-            <option>Lesson</option>
-          </select>
-
-          <label for="note-body">Note</label>
+          <div class="label-row">
+            <label for="note-body">Note</label>
+            <span id="body-counter" class="char-counter">0 / 2000</span>
+          </div>
           <textarea id="note-body" name="body" maxlength="2000" placeholder="What was said, decided, or found"></textarea>
 
+          <p id="live-overlap-hint" class="overlap-hint is-hidden" aria-live="polite"></p>
           <p id="form-error" class="form-error" role="alert"></p>
-          <button type="submit">Save note</button>
+
+          <div class="form-actions">
+            <button type="submit" class="btn-primary btn-full">Save note &amp; check overlaps</button>
+          </div>
           <p id="save-status" class="help" role="status"></p>
         </form>
       </aside>
@@ -84,26 +182,128 @@
       <section class="library" aria-labelledby="library-heading">
         <div class="library-head">
           <div>
-            <h2 id="library-heading">Library</h2>
-            <p id="library-count" class="help"></p>
+            <div class="section-head">
+              <h2 id="library-heading">Library</h2>
+              <span id="library-count" class="count-pill"></span>
+            </div>
+            <p class="help">Browse, filter, inspect connections, or back up your notebook.</p>
           </div>
-          <div class="library-tools">
-            <label class="filter-label" for="filter">Filter</label>
-            <input id="filter" type="search" placeholder="Filter notes" autocomplete="off">
-            <button type="button" id="reset-library">Reset library</button>
-            <button type="button" id="reset-cancel" class="is-hidden">Cancel</button>
+
+          <div class="library-actions">
+            <div class="segmented" role="group" aria-label="Library view mode">
+              <button type="button" id="view-grid" class="seg-btn is-active" aria-pressed="true">Cards</button>
+              <button type="button" id="view-timeline" class="seg-btn" aria-pressed="false">Timeline</button>
+            </div>
+            <button type="button" id="export-json" class="btn-ghost btn-sm" title="Download full notebook as JSON">Export JSON</button>
+            <button type="button" id="export-md" class="btn-ghost btn-sm" title="Download readable Markdown notebook">Export MD</button>
+            <label for="import-file" class="btn-ghost btn-sm file-btn" title="Import notes from a JSON backup">
+              Import JSON
+              <input id="import-file" type="file" accept=".json,application/json" class="sr-only">
+            </label>
+            <button type="button" id="reset-library" class="btn-ghost btn-sm">Reset library</button>
+            <button type="button" id="reset-cancel" class="btn-ghost btn-sm is-hidden">Cancel</button>
           </div>
         </div>
-        <p id="reset-help" class="help is-hidden">This removes notes you added and restores the sample library.</p>
+
+        <div class="filter-bar">
+          <div class="filter-search">
+            <label class="sr-only" for="filter">Filter notes</label>
+            <input id="filter" type="search" placeholder="Search title, body, project, or date..." autocomplete="off">
+          </div>
+          <div class="filter-selects">
+            <label class="sr-only" for="filter-project">Filter by project</label>
+            <select id="filter-project">
+              <option value="">All projects</option>
+            </select>
+
+            <label class="sr-only" for="filter-kind">Filter by kind</label>
+            <select id="filter-kind">
+              <option value="">All kinds</option>
+              <option>Meeting</option>
+              <option>Decision</option>
+              <option>Project update</option>
+              <option>Bug report</option>
+              <option>Lesson</option>
+            </select>
+
+            <label class="sr-only" for="sort-order">Sort order</label>
+            <select id="sort-order">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="title">Title A–Z</option>
+            </select>
+
+            <button type="button" id="filter-pinned" class="chip-toggle" aria-pressed="false">Pinned</button>
+            <button type="button" id="filter-added" class="chip-toggle" aria-pressed="false">Added by you</button>
+            <button type="button" id="clear-filters" class="btn-link is-hidden">Clear filters</button>
+          </div>
+        </div>
+
+        <p id="reset-help" class="help warning-inline is-hidden">This removes notes you added and restores the sample library.</p>
         <p id="library-status" class="help" role="status"></p>
         <div id="library-list" class="notes"></div>
       </section>
     </main>
 
     <footer class="foot">
-      <p>Notes stay in this browser under the key echo-notes. Nothing is sent to a server. Quellovar Instruments and everyone named in the sample notes are fictional.</p>
+      <p>Notes stay in this browser under the key <code>echo-notes</code>. Nothing is sent to a server. Quellovar Instruments and everyone named in the sample notes are fictional.</p>
     </footer>
   </div>
+
+  <!-- Note reader & editor modal -->
+  <div id="note-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop" data-close-modal="true"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div id="modal-meta" class="meta-row"></div>
+        <div class="modal-head-actions">
+          <button type="button" id="modal-pin" class="btn-ghost btn-sm" aria-pressed="false">Pin</button>
+          <button type="button" id="modal-edit-toggle" class="btn-ghost btn-sm">Edit</button>
+          <button type="button" id="modal-close" class="btn-ghost btn-sm" aria-label="Close modal">Close</button>
+        </div>
+      </div>
+
+      <div id="modal-view">
+        <h2 id="modal-title"></h2>
+        <p id="modal-body-text" class="modal-body-text"></p>
+        <div class="modal-related">
+          <h3>Overlapping notes in library</h3>
+          <div id="modal-related-list" class="related-list"></div>
+        </div>
+      </div>
+
+      <form id="modal-edit-form" class="is-hidden" autocomplete="off">
+        <label for="edit-title">Title</label>
+        <input id="edit-title" type="text" maxlength="140" required>
+        <div class="form-grid-2">
+          <div>
+            <label for="edit-project">Project</label>
+            <input id="edit-project" type="text" maxlength="40" list="projects" required>
+          </div>
+          <div>
+            <label for="edit-kind">Kind</label>
+            <select id="edit-kind">
+              <option>Meeting</option>
+              <option>Decision</option>
+              <option>Project update</option>
+              <option>Bug report</option>
+              <option>Lesson</option>
+            </select>
+          </div>
+        </div>
+        <label for="edit-body">Note</label>
+        <textarea id="edit-body" maxlength="2000" required></textarea>
+        <p id="edit-error" class="form-error" role="alert"></p>
+        <div class="modal-edit-actions">
+          <button type="submit" class="btn-primary">Save changes</button>
+          <button type="button" id="edit-cancel" class="btn-ghost">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
   <noscript>
     <p class="noscript">Echo needs JavaScript to show the notebook. It still does not call a server.</p>
   </noscript>
