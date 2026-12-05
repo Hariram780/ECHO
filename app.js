@@ -1,9 +1,9 @@
-// Echo keeps a local notebook and answers by quoting it.
-// Ranking is word overlap. Nothing is sent to a server.
+// Echo Knowledge Workspace frontend.
+// Supports Emails, Messages, Docs, PDFs, Images, and Notes.
 (function () {
   "use strict";
 
-  var STORAGE_KEY = "echo-notes";
+  var STORAGE_KEY = "echo-workspace-v2";
   var THEME_KEY = "echo-theme";
   var HISTORY_KEY = "echo-history";
 
@@ -21,7 +21,7 @@
     "per", "via", "within", "without", "because", "while", "during",
     "where", "inside", "outside", "ask", "asks", "asked", "asking",
     "said", "say", "made", "make", "new", "such", "some", "own", "same",
-    "reported", "reporting",
+    "reported", "reporting", "show", "give", "find",
     "into", "onto", "across", "every", "instead", "rather", "whether",
     "between", "through", "until", "note", "notes", "wrote", "write"
   ]);
@@ -40,131 +40,164 @@
     "July", "August", "September", "October", "November", "December"
   ];
 
-  var TEMPLATES = {
-    "Bug report": {
-      title: "Issue: ",
-      body: "Symptom: \nConditions / trigger: \nObserved behavior: "
-    },
-    "Decision": {
-      title: "Decision: ",
-      body: "Decision made: \nParticipants: \nReason / trade-off: "
-    },
-    "Meeting": {
-      title: "Sync notes: ",
-      body: "Attendees: \nTopics discussed: \nFollow-up actions: "
-    }
-  };
+  var SAMPLE_DIAGRAM_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300">' +
+    '<rect width="640" height="300" fill="#f5efe3"/>' +
+    '<rect x="24" y="24" width="592" height="252" rx="14" fill="#fcfaf5" stroke="#c4b7a2" stroke-width="2"/>' +
+    '<text x="46" y="60" font-family="Georgia,serif" font-size="20" font-weight="bold" fill="#1f4438">Field Probe Wiring &amp; Wake-Up Sequence</text>' +
+    '<rect x="48" y="96" width="150" height="86" rx="10" fill="#e9f0ec" stroke="#1f4438" stroke-width="2"/>' +
+    '<text x="123" y="132" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#1f4438">Field Probe</text>' +
+    '<text x="123" y="154" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#5a5046">Pin 1-4 · 4m Sleep</text>' +
+    '<line x1="198" y1="139" x2="264" y2="139" stroke="#8c3f16" stroke-width="3"/>' +
+    '<polygon points="264,133 276,139 264,145" fill="#8c3f16"/>' +
+    '<rect x="276" y="96" width="150" height="86" rx="10" fill="#f9efe7" stroke="#8c3f16" stroke-width="2"/>' +
+    '<text x="351" y="132" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#8c3f16">Token Refresh</text>' +
+    '<text x="351" y="154" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#5a5046">Window: 3 · 800ms</text>' +
+    '<line x1="426" y1="139" x2="478" y2="139" stroke="#1f4438" stroke-width="3"/>' +
+    '<polygon points="478,133 490,139 478,145" fill="#1f4438"/>' +
+    '<rect x="490" y="96" width="104" height="86" rx="10" fill="#e9f0ec" stroke="#1f4438" stroke-width="2"/>' +
+    '<text x="542" y="132" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#1f4438">Gateway</text>' +
+    '<text x="542" y="154" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#5a5046">D-19 Build</text>' +
+    '<text x="48" y="232" font-family="sans-serif" font-size="13" fill="#5a5046">Calibration check: verify ground shield on Pin 4 before field dispatch.</text>' +
+    '</svg>'
+  );
 
   var SEED = [
     {
-      id: "seed-2026-03-04-sync",
-      title: "March engineering sync",
-      project: "Quellovar",
-      kind: "Meeting",
-      date: "2026-03-04",
-      added: false,
-      pinned: false,
-      seq: 1,
-      body: "Mira Quell asked every project to write decisions into the notebook instead of leaving them in chat. Joss Harven reported that Silt field kits lose the first reading after the radio wakes. A hallway suggestion was to lengthen the sleep timer. The group asked for a written decision rather than a longer timer by default."
-    },
-    {
-      id: "seed-2026-03-11-silt-bug",
-      title: "Silt drops the first reading after the radio sleeps",
-      project: "Silt",
-      kind: "Bug report",
-      date: "2026-03-11",
-      added: false,
-      pinned: false,
-      seq: 2,
-      body: "On Silt field kits the radio sleeps after five idle minutes. When the radio wakes, the first packets arrive out of order. The gateway treats the session token as stale and drops the soil sample. Asha Dorran reproduced it on kit 14 in the yard."
-    },
-    {
-      id: "seed-2026-03-18-silt-decision",
-      title: "Decision: do not lengthen the Silt sleep timer",
-      project: "Silt",
-      kind: "Decision",
-      date: "2026-03-18",
-      added: false,
-      pinned: false,
-      seq: 3,
-      body: "Ren Vaskell and Mira Quell made the decision not to lengthen the radio sleep timer, because a longer wake drains the Silt battery by about eighteen percent on a field day. Refresh the session token before the radio sleeps, and keep packets whose sequence numbers fall inside a window of three when the radio wakes, so packets that arrive out of order are not dropped."
-    },
-    {
       id: "seed-2026-03-18-silt-fix",
+      sourceType: "Note",
       title: "Silt wake-up fix recorded",
       project: "Silt",
       kind: "Project update",
       date: "2026-03-18",
       added: false,
       pinned: false,
-      seq: 4,
-      body: "The Silt fix is in the gateway build labeled D-19. The failure is that the radio wakes, packets arrive out of order, the session token is stale, and the gateway drops the sample. The fix refreshes the session token before sleep, keeps a sequence window of three, and waits 800 milliseconds. The yard test no longer drops the first reading. Lila Ostel wrote this into the Silt project report."
+      seq: 1,
+      tags: ["silt", "wake", "token", "fix"],
+      body: "The Silt fix is in the gateway build labeled D-19. The failure is that the radio wakes, packets arrive out of order, the session token is stale, and the gateway drops the sample. The fix refreshes the session token before sleep, keeps a sequence window of three, and waits 800 milliseconds."
     },
     {
-      id: "seed-2026-04-08-text-log",
-      title: "Decision: survey logs stay plain text",
-      project: "Quellovar",
-      kind: "Decision",
-      date: "2026-04-08",
+      id: "seed-2026-06-14-calibration-doc",
+      sourceType: "Doc",
+      title: "Silt & Gleam Radio Calibration Spec v2.4",
+      project: "Engineering",
+      kind: "Doc",
+      date: "2026-06-14",
+      added: false,
+      pinned: false,
+      seq: 2,
+      fileName: "calibration-spec-v2.4.md",
+      fileSize: 18420,
+      mimeType: "text/markdown",
+      tags: ["calibration", "spec", "radio", "sequence"],
+      body: "Calibration Spec v2.4 covers baseline sensor drift and radio wake-up timing. Every handheld spectrometer must complete a two-point calibration check and keep a sequence window of three packets during wake transitions."
+    },
+    {
+      id: "seed-2026-08-22-wiring-image",
+      sourceType: "Image",
+      title: "Field Probe Wiring & Pinout Diagram",
+      project: "Hardware",
+      kind: "Image",
+      date: "2026-08-22",
+      added: false,
+      pinned: true,
+      seq: 3,
+      fileName: "probe-wiring-diagram.svg",
+      fileSize: 4120,
+      mimeType: "image/svg+xml",
+      mediaDataUrl: SAMPLE_DIAGRAM_SVG,
+      tags: ["wiring", "diagram", "pinout", "calibration", "image"],
+      body: "Annotated field wiring diagram showing the 4-pin probe harness, token refresh handshake, 800ms wait window, and ground shield verification on Pin 4 before calibration."
+    },
+    {
+      id: "seed-2026-10-03-budget-pdf",
+      sourceType: "PDF",
+      title: "Q4 Firmware Budget & Field Hardware Breakdown",
+      project: "Finance",
+      kind: "PDF",
+      date: "2026-10-03",
+      added: false,
+      pinned: false,
+      seq: 4,
+      fileName: "q4-firmware-budget.pdf",
+      fileSize: 428190,
+      mimeType: "application/pdf",
+      tags: ["budget", "q4", "firmware", "pdf", "hardware"],
+      body: "Q4 Firmware Budget allocates $42,500 for Gleam gateway firmware testing, $18,000 for replacement field calibration rigs, and $9,400 for November field trial logistics."
+    },
+    {
+      id: "seed-2026-10-19-invoice-email",
+      sourceType: "Email",
+      title: "Vendor Invoice #INV-4092 for Gleam calibration rigs",
+      project: "Finance",
+      kind: "Email",
+      date: "2026-10-19",
       added: false,
       pinned: false,
       seq: 5,
-      body: "Field techs could not read the binary trial format. Quellovar will keep the survey log as a plain text file named survey-log."
+      sender: "billing@nordicsensors.io",
+      recipient: "ops@quellovar.io",
+      fileName: "inv-4092.eml",
+      tags: ["invoice", "budget", "gleam", "calibration"],
+      body: "Hi Ops team, attached is invoice #INV-4092 totaling $18,000 for six Gleam calibration rigs under the Q4 firmware budget. Net-30 payment terms apply upon delivery inspection."
     },
     {
-      id: "seed-2026-06-02-platform",
-      title: "June platform review",
-      project: "Quellovar",
-      kind: "Meeting",
-      date: "2026-06-02",
+      id: "seed-2026-11-05-budget-email",
+      sourceType: "Email",
+      title: "Re: Q4 Firmware & Gateway Budget Approval",
+      project: "Finance",
+      kind: "Email",
+      date: "2026-11-05",
       added: false,
-      pinned: false,
+      pinned: true,
       seq: 6,
-      body: "Nico Brast asked whether Gleam, the new handheld spectrometer, should copy the Silt radio sleep behavior. The room agreed Gleam would ship with a four-minute sleep to save battery. Nobody reopened the earlier Silt sleep decision in this meeting."
+      sender: "mira@quellovar.io",
+      recipient: "engineering@quellovar.io",
+      tags: ["budget", "q4", "firmware", "approval"],
+      body: "Approved the Q4 firmware budget PDF breakdown. Please prioritize the Gleam session token refresh patch and settle the Nordic Sensors invoice before the November trial."
     },
     {
-      id: "seed-2026-08-12-dock",
-      title: "Loading dock closure",
-      project: "Quellovar",
-      kind: "Meeting",
-      date: "2026-08-12",
+      id: "seed-2026-11-18-wiring-msg",
+      sourceType: "Message",
+      title: "Calibration rig wiring check before field dispatch",
+      project: "Hardware",
+      kind: "Message",
+      date: "2026-11-18",
       added: false,
       pinned: false,
       seq: 7,
-      body: "Nico Brast said the loading dock will close on Tuesdays in September for a floor repair. Ship field kits on Monday that week. This note is about the building."
-    },
-    {
-      id: "seed-2026-09-15-gleam-sleep",
-      title: "Decision: Gleam sleeps the probe after four idle minutes",
-      project: "Gleam",
-      kind: "Decision",
-      date: "2026-09-15",
-      added: false,
-      pinned: false,
-      seq: 8,
-      body: "The Gleam probe sleeps after four idle minutes. The recorded reason is battery life on a full survey day."
+      sender: "@asha",
+      channel: "#hardware",
+      tags: ["wiring", "calibration", "diagram"],
+      body: "Posted the updated field wiring diagram image in the workspace. Double-check Pin 4 shield continuity against the calibration spec before packing the kits."
     },
     {
       id: "seed-2026-11-20-gleam-bug",
+      sourceType: "Note",
       title: "Gleam session drops when the probe wakes",
       project: "Gleam",
       kind: "Bug report",
       date: "2026-11-20",
       added: false,
       pinned: false,
-      seq: 9,
-      body: "Current issue on Gleam. After the probe sleeps, it wakes and the first packets arrive out of order. The gateway marks the session token as stale and drops the survey samples. Joss Harven filed this from the November field trial. The note stops at the failure."
+      seq: 8,
+      tags: ["gleam", "probe", "wake", "bug"],
+      body: "Current issue on Gleam. After the probe sleeps, it wakes and the first packets arrive out of order. The gateway marks the session token as stale and drops the survey samples. Joss Harven filed this from the November field trial."
     },
     {
-      id: "seed-2026-11-21-debrief",
-      title: "Gleam field-trial debrief",
+      id: "seed-2026-11-21-debrief-msg",
+      sourceType: "Message",
+      title: "Session token drop reproduced on Gleam probe",
       project: "Gleam",
-      kind: "Meeting",
+      kind: "Message",
       date: "2026-11-21",
       added: false,
       pinned: false,
-      seq: 10,
-      body: "Mira Quell, Asha Dorran, and Nico Brast reviewed the November trial. They repeated that Gleam loses samples when the probe wakes. They set a follow-up for the next week and did not name any other project."
+      seq: 9,
+      sender: "@joss",
+      channel: "#field-ops",
+      tags: ["gleam", "probe", "session", "wake"],
+      body: "Confirmed on unit #7: Gleam loses the first two samples whenever the probe wakes after a four-minute idle sleep. Looks identical to the stale session token drop we logged yesterday."
     }
   ];
 
@@ -210,21 +243,37 @@
     return found;
   }
 
+  function sourceTypeOf(item) {
+    return item.sourceType || "Note";
+  }
+
   function noteBlob(note) {
-    return note.title + " " + note.project + " " + note.kind + " " + note.body;
+    return [
+      note.title,
+      note.project,
+      sourceTypeOf(note),
+      note.kind,
+      note.sender || "",
+      note.recipient || "",
+      note.channel || "",
+      note.fileName || "",
+      Array.isArray(note.tags) ? note.tags.join(" ") : "",
+      note.body
+    ].join(" ");
   }
 
   function recordsFix(note) {
     return /\bfix\b/i.test(note.title + " " + note.body);
   }
 
-  function rankNotes(text, noteList, excludeId) {
+  function rankNotes(text, noteList, excludeId, scopeType) {
     var tokens = contentTokens(text);
     var min = tokens.length <= 1 ? 1 : 2;
     var scored = [];
     for (var i = 0; i < noteList.length; i += 1) {
       var note = noteList[i];
       if (excludeId && note.id === excludeId) continue;
+      if (scopeType && scopeType !== "all" && sourceTypeOf(note) !== scopeType) continue;
       var have = new Set(contentTokens(noteBlob(note)));
       var shared = [];
       for (var t = 0; t < tokens.length; t += 1) {
@@ -280,7 +329,7 @@
     }).filter(function (item) {
       return item.score > 0;
     });
-    if (!ranked.length) return [note.title];
+    if (!ranked.length) return [note.body || note.title];
     ranked.sort(function (a, b) {
       return b.score - a.score || a.index - b.index;
     });
@@ -301,20 +350,23 @@
     var shown = item.shared.slice(0, 4);
     var listed = wordList(shown);
     var shares = item.shared.length === 1
-      ? "It shares the word " + listed
+      ? "Shares the keyword " + listed
       : (item.shared.length > shown.length
-        ? "It shares words including " + listed
-        : "It shares the words " + listed);
-    var where = item.note.project === top.note.project
-      ? "it is an older " + item.note.project + " note"
-      : "it is an older " + item.note.project + " note while the closest match is " + top.note.project;
-    var tail = "so it may hold context the closest note does not";
+        ? "Shares keywords including " + listed
+        : "Shares the keywords " + listed);
+    var st = sourceTypeOf(item.note);
+    var where = "an earlier " + st + " in " + item.note.project;
+    var tail = "which may hold context missing from the top match";
     if (item.note.kind === "Decision") {
-      tail = "so the decision stored there may matter again";
+      tail = "containing a recorded decision relevant to this topic";
     } else if (recordsFix(item.note)) {
-      tail = "so a fix recorded there may matter to the current topic";
-    } else if (item.note.kind === "Bug report") {
-      tail = "so an earlier report of a similar problem may matter";
+      tail = "recording a previous fix that may apply here";
+    } else if (st === "Email") {
+      tail = "with earlier email correspondence on this topic";
+    } else if (st === "PDF" || st === "Doc") {
+      tail = "with supporting documentation on this subject";
+    } else if (st === "Image") {
+      tail = "with a visual reference related to this query";
     }
     return shares + "; " + where + ", " + tail + ".";
   }
@@ -327,6 +379,13 @@
     return Number(match[3]) + " " + month + " " + match[1];
   }
 
+  function formatBytes(bytes) {
+    if (!bytes || typeof bytes !== "number") return "";
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
   function todayISO() {
     var now = new Date();
     var month = String(now.getMonth() + 1).padStart(2, "0");
@@ -336,17 +395,7 @@
 
   function cloneNotes(list) {
     return list.map(function (note) {
-      return {
-        id: note.id,
-        title: note.title,
-        project: note.project,
-        kind: note.kind,
-        body: note.body,
-        date: note.date,
-        added: !!note.added,
-        pinned: !!note.pinned,
-        seq: note.seq
-      };
+      return sanitizeNote(note);
     });
   }
 
@@ -356,7 +405,6 @@
       && note.id.length > 0
       && typeof note.title === "string"
       && typeof note.project === "string"
-      && typeof note.kind === "string"
       && typeof note.body === "string"
       && typeof note.date === "string"
       && /^\d{4}-\d{2}-\d{2}$/.test(note.date)
@@ -376,12 +424,32 @@
 
   function writeStore(list) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      var serializable = list.map(function (item) {
+        var copy = sanitizeNote(item);
+        delete copy.runtimeUrl;
+        return copy;
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
       persistOk = true;
       return true;
     } catch (err) {
-      persistOk = false;
-      return false;
+      // If storage quota is exceeded by large attached files, retry stripping oversized mediaDataUrl
+      try {
+        var slim = list.map(function (item) {
+          var copy = sanitizeNote(item);
+          delete copy.runtimeUrl;
+          if (copy.mediaDataUrl && copy.mediaDataUrl.length > 180000) {
+            delete copy.mediaDataUrl;
+          }
+          return copy;
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+        persistOk = true;
+        return true;
+      } catch (err2) {
+        persistOk = false;
+        return false;
+      }
     }
   }
 
@@ -395,17 +463,32 @@
   }
 
   function sanitizeNote(note) {
-    return {
+    var st = note.sourceType || "Note";
+    var tags = Array.isArray(note.tags)
+      ? note.tags.map(function (t) { return String(t).trim(); }).filter(Boolean)
+      : [];
+    var out = {
       id: note.id,
-      title: note.title.trim(),
-      project: note.project.trim(),
-      kind: note.kind.trim(),
-      body: note.body.trim(),
+      sourceType: st,
+      title: String(note.title || "").trim(),
+      project: String(note.project || "").trim(),
+      kind: String(note.kind || st).trim(),
+      body: String(note.body || "").trim(),
       date: note.date,
       added: !!note.added,
       pinned: !!note.pinned,
-      seq: seqOf(note)
+      seq: seqOf(note),
+      tags: tags
     };
+    if (note.sender) out.sender = String(note.sender).trim();
+    if (note.recipient) out.recipient = String(note.recipient).trim();
+    if (note.channel) out.channel = String(note.channel).trim();
+    if (note.fileName) out.fileName = String(note.fileName).trim();
+    if (typeof note.fileSize === "number" && isFinite(note.fileSize)) out.fileSize = note.fileSize;
+    if (note.mimeType) out.mimeType = String(note.mimeType).trim();
+    if (note.mediaDataUrl) out.mediaDataUrl = note.mediaDataUrl;
+    if (note.runtimeUrl) out.runtimeUrl = note.runtimeUrl;
+    return out;
   }
 
   function loadNotes() {
@@ -420,7 +503,7 @@
       var parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) throw new Error("not a list");
       var clean = parsed.filter(isNote).map(sanitizeNote).filter(function (note) {
-        return note.title && note.project && note.kind && note.body;
+        return note.title && note.project && (note.body || note.fileName);
       });
       if (!clean.length) throw new Error("empty");
       return clean;
@@ -447,7 +530,7 @@
       module.exports = api;
     }
   } catch (err) {
-    // A host may expose a module object this page should ignore.
+    // Ignore host module object
   }
 
   if (typeof window === "undefined" || !window.document) return;
@@ -458,6 +541,10 @@
   var viewMode = "grid";
   var filterPinnedOnly = false;
   var filterAddedOnly = false;
+  var filterSourceType = "";
+  var askScope = "all";
+  var captureType = "Email";
+  var pendingAttachment = null;
   var currentTopAnswer = null;
   var currentModalNoteId = null;
   var recentHistory = [];
@@ -475,7 +562,6 @@
   var libraryStatus;
   var filterInput;
   var filterProject;
-  var filterKind;
   var sortOrder;
   var filterPinnedBtn;
   var filterAddedBtn;
@@ -489,10 +575,24 @@
   var projectList;
   var themeToggle;
   var themeLabel;
-  var bodyInput;
   var titleInput;
+  var titleLabel;
+  var bodyInput;
+  var bodyLabel;
   var bodyCounter;
   var liveOverlapHint;
+  var emailFields;
+  var messageFields;
+  var noteKindWrap;
+  var tagsWrap;
+  var senderInput;
+  var recipientInput;
+  var msgSenderInput;
+  var msgChannelInput;
+  var tagsInput;
+  var dropZone;
+  var captureFileInput;
+  var attachmentPreview;
   var recentWrap;
   var recentQueries;
   var viewGridBtn;
@@ -500,6 +600,9 @@
   var modalEl;
   var modalMeta;
   var modalTitle;
+  var modalSubmeta;
+  var modalMedia;
+  var modalDownloadBtn;
   var modalBodyText;
   var modalRelatedList;
   var modalPinBtn;
@@ -508,7 +611,7 @@
   var modalEditForm;
   var editTitle;
   var editProject;
-  var editKind;
+  var editTags;
   var editBody;
   var editError;
   var toastRegion;
@@ -531,7 +634,6 @@
     libraryStatus = document.getElementById("library-status");
     filterInput = document.getElementById("filter");
     filterProject = document.getElementById("filter-project");
-    filterKind = document.getElementById("filter-kind");
     sortOrder = document.getElementById("sort-order");
     filterPinnedBtn = document.getElementById("filter-pinned");
     filterAddedBtn = document.getElementById("filter-added");
@@ -546,9 +648,23 @@
     themeToggle = document.getElementById("theme-toggle");
     themeLabel = document.getElementById("theme-label");
     titleInput = document.getElementById("note-title");
+    titleLabel = document.getElementById("title-label");
     bodyInput = document.getElementById("note-body");
+    bodyLabel = document.getElementById("body-label");
     bodyCounter = document.getElementById("body-counter");
     liveOverlapHint = document.getElementById("live-overlap-hint");
+    emailFields = document.getElementById("email-fields");
+    messageFields = document.getElementById("message-fields");
+    noteKindWrap = document.getElementById("note-kind-wrap");
+    tagsWrap = document.getElementById("tags-wrap");
+    senderInput = document.getElementById("note-sender");
+    recipientInput = document.getElementById("note-recipient");
+    msgSenderInput = document.getElementById("msg-sender");
+    msgChannelInput = document.getElementById("msg-channel");
+    tagsInput = document.getElementById("note-tags");
+    dropZone = document.getElementById("drop-zone");
+    captureFileInput = document.getElementById("capture-file");
+    attachmentPreview = document.getElementById("attachment-preview");
     recentWrap = document.getElementById("recent-wrap");
     recentQueries = document.getElementById("recent-queries");
     viewGridBtn = document.getElementById("view-grid");
@@ -556,6 +672,9 @@
     modalEl = document.getElementById("note-modal");
     modalMeta = document.getElementById("modal-meta");
     modalTitle = document.getElementById("modal-title");
+    modalSubmeta = document.getElementById("modal-submeta");
+    modalMedia = document.getElementById("modal-media");
+    modalDownloadBtn = document.getElementById("modal-download");
     modalBodyText = document.getElementById("modal-body-text");
     modalRelatedList = document.getElementById("modal-related-list");
     modalPinBtn = document.getElementById("modal-pin");
@@ -564,7 +683,7 @@
     modalEditForm = document.getElementById("modal-edit-form");
     editTitle = document.getElementById("edit-title");
     editProject = document.getElementById("edit-project");
-    editKind = document.getElementById("edit-kind");
+    editTags = document.getElementById("edit-tags");
     editBody = document.getElementById("edit-body");
     editError = document.getElementById("edit-error");
     toastRegion = document.getElementById("toast-region");
@@ -580,14 +699,54 @@
       questionInput.focus();
     });
 
+    var scopePills = document.querySelectorAll(".scope-pill");
+    for (var s = 0; s < scopePills.length; s += 1) {
+      scopePills[s].addEventListener("click", onScopeClick);
+    }
+
+    var sourceTabs = document.querySelectorAll(".source-tab");
+    for (var st = 0; st < sourceTabs.length; st += 1) {
+      sourceTabs[st].addEventListener("click", function (event) {
+        setCaptureType(event.currentTarget.getAttribute("data-type"));
+      });
+    }
+
+    var typePills = document.querySelectorAll(".type-pill");
+    for (var tp = 0; tp < typePills.length; tp += 1) {
+      typePills[tp].addEventListener("click", onTypeFilterClick);
+    }
+
+    dropZone.addEventListener("click", function () { captureFileInput.click(); });
+    dropZone.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        captureFileInput.click();
+      }
+    });
+    dropZone.addEventListener("dragover", function (event) {
+      event.preventDefault();
+      dropZone.classList.add("is-dragover");
+    });
+    dropZone.addEventListener("dragleave", function () {
+      dropZone.classList.remove("is-dragover");
+    });
+    dropZone.addEventListener("drop", function (event) {
+      event.preventDefault();
+      dropZone.classList.remove("is-dragover");
+      if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]) {
+        handleCapturedFile(event.dataTransfer.files[0]);
+      }
+    });
+    captureFileInput.addEventListener("change", function (event) {
+      if (event.target.files && event.target.files[0]) {
+        handleCapturedFile(event.target.files[0]);
+      }
+      event.target.value = "";
+    });
+
     document.getElementById("add-form").addEventListener("submit", onSave);
     titleInput.addEventListener("input", updateDraftSignals);
     bodyInput.addEventListener("input", updateDraftSignals);
-
-    var templates = document.querySelectorAll("[data-template]");
-    for (var t = 0; t < templates.length; t += 1) {
-      templates[t].addEventListener("click", onTemplateClick);
-    }
 
     var examples = document.querySelectorAll(".example");
     for (var i = 0; i < examples.length; i += 1) {
@@ -598,7 +757,7 @@
       recentHistory = [];
       writeKey(HISTORY_KEY, JSON.stringify(recentHistory));
       renderHistory();
-      showToast("Question history cleared.");
+      showToast("Search history cleared.");
     });
 
     copyAnswerBtn.addEventListener("click", onCopyAnswer);
@@ -610,7 +769,6 @@
 
     filterInput.addEventListener("input", onFilterChange);
     filterProject.addEventListener("change", onFilterChange);
-    filterKind.addEventListener("change", onFilterChange);
     sortOrder.addEventListener("change", renderLibrary);
     filterPinnedBtn.addEventListener("click", function () {
       filterPinnedOnly = !filterPinnedOnly;
@@ -646,11 +804,13 @@
       if (currentModalNoteId) togglePin(currentModalNoteId);
     });
     modalEditToggle.addEventListener("click", enterModalEdit);
+    modalDownloadBtn.addEventListener("click", onDownloadModalFile);
     document.getElementById("edit-cancel").addEventListener("click", exitModalEdit);
     modalEditForm.addEventListener("submit", onSaveModalEdit);
 
     document.addEventListener("keydown", onGlobalKeyDown);
 
+    setCaptureType("Email");
     showStorageWarning();
     updateClearQuestion();
     updateDraftSignals();
@@ -710,7 +870,236 @@
       return;
     }
     storageWarning.classList.remove("is-hidden");
-    storageWarning.textContent = "This browser did not store the notebook. Notes will last only until you reload the page.";
+    storageWarning.textContent = "Browser storage quota reached or disabled. Very large files will remain available for this session.";
+  }
+
+  function onScopeClick(event) {
+    var scope = event.currentTarget.getAttribute("data-scope");
+    askScope = scope || "all";
+    var pills = document.querySelectorAll(".scope-pill");
+    for (var i = 0; i < pills.length; i += 1) {
+      var active = pills[i].getAttribute("data-scope") === askScope;
+      pills[i].classList.toggle("is-active", active);
+      pills[i].setAttribute("aria-pressed", String(active));
+    }
+    if (questionInput.value.trim()) {
+      ask(questionInput.value);
+    }
+  }
+
+  function setCaptureType(type) {
+    captureType = type;
+    var tabs = document.querySelectorAll(".source-tab");
+    for (var i = 0; i < tabs.length; i += 1) {
+      var active = tabs[i].getAttribute("data-type") === type;
+      tabs[i].classList.toggle("is-active", active);
+      tabs[i].setAttribute("aria-selected", String(active));
+    }
+
+    emailFields.classList.toggle("is-hidden", type !== "Email");
+    messageFields.classList.toggle("is-hidden", type !== "Message");
+    noteKindWrap.classList.toggle("is-hidden", type !== "Note");
+    tagsWrap.classList.toggle("is-hidden", type === "Note");
+
+    if (type === "Email") {
+      titleLabel.textContent = "Email Subject";
+      titleInput.placeholder = "e.g. Re: Q4 vendor invoice approval";
+      bodyLabel.textContent = "Email body";
+      bodyInput.placeholder = "Paste email content or upload an .eml file above...";
+    } else if (type === "Message") {
+      titleLabel.textContent = "Message Summary / Topic";
+      titleInput.placeholder = "e.g. Hardware calibration check";
+      bodyLabel.textContent = "Message text";
+      bodyInput.placeholder = "Paste chat or Slack/Teams message...";
+    } else if (type === "Doc") {
+      titleLabel.textContent = "Document Title";
+      titleInput.placeholder = "e.g. Architecture spec v2";
+      bodyLabel.textContent = "Document text or summary";
+      bodyInput.placeholder = "Drop a .txt, .md, .csv, or .doc/.docx file above, or paste text...";
+    } else if (type === "PDF") {
+      titleLabel.textContent = "PDF Title";
+      titleInput.placeholder = "e.g. Q4 Firmware Budget PDF";
+      bodyLabel.textContent = "Extracted text / key notes";
+      bodyInput.placeholder = "Drop a .pdf above and add summary keywords so Echo can match it...";
+    } else if (type === "Image") {
+      titleLabel.textContent = "Image Title";
+      titleInput.placeholder = "e.g. Field Probe Wiring Diagram";
+      bodyLabel.textContent = "Caption / visual description";
+      bodyInput.placeholder = "Drop an image above and describe what it shows for search...";
+    } else {
+      titleLabel.textContent = "Note Title";
+      titleInput.placeholder = "Short descriptive title";
+      bodyLabel.textContent = "Note body";
+      bodyInput.placeholder = "What was said, decided, or found...";
+    }
+  }
+
+  function handleCapturedFile(file) {
+    var name = file.name || "attachment";
+    var lower = name.toLowerCase();
+    var mime = file.type || "";
+    var runtimeUrl = URL.createObjectURL(file);
+
+    var detectedType = "Doc";
+    if (mime.indexOf("image/") === 0 || /\.(png|jpe?g|webp|gif|svg)$/i.test(lower)) {
+      detectedType = "Image";
+    } else if (mime === "application/pdf" || /\.pdf$/i.test(lower)) {
+      detectedType = "PDF";
+    } else if (/\.eml$/i.test(lower)) {
+      detectedType = "Email";
+    }
+
+    setCaptureType(detectedType);
+    if (!titleInput.value.trim()) {
+      titleInput.value = name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+    }
+
+    pendingAttachment = {
+      fileName: name,
+      fileSize: file.size,
+      mimeType: mime || (detectedType === "PDF" ? "application/pdf" : "application/octet-stream"),
+      runtimeUrl: runtimeUrl,
+      mediaDataUrl: null
+    };
+
+    if (detectedType === "Image") {
+      var imgReader = new FileReader();
+      imgReader.onload = function () {
+        resizeImageIfNeeded(String(imgReader.result || ""), mime, function (dataUrl) {
+          if (pendingAttachment) {
+            pendingAttachment.mediaDataUrl = dataUrl;
+            renderAttachmentPreview();
+          }
+        });
+      };
+      imgReader.readAsDataURL(file);
+    } else if (detectedType === "PDF") {
+      if (file.size <= 1400000) {
+        var pdfReader = new FileReader();
+        pdfReader.onload = function () {
+          if (pendingAttachment) {
+            pendingAttachment.mediaDataUrl = String(pdfReader.result || "");
+            renderAttachmentPreview();
+          }
+        };
+        pdfReader.readAsDataURL(file);
+      } else {
+        renderAttachmentPreview();
+      }
+      if (!bodyInput.value.trim()) {
+        bodyInput.value = "Attached PDF file: " + name + " (" + formatBytes(file.size) + ").";
+        updateDraftSignals();
+      }
+    } else if (/\.(txt|md|csv|json|eml|html|htm|xml|log)$/i.test(lower) || mime.indexOf("text/") === 0) {
+      var textReader = new FileReader();
+      textReader.onload = function () {
+        var rawText = String(textReader.result || "").slice(0, 3900).trim();
+        if (detectedType === "Email") {
+          parseEmlHeaders(rawText);
+        } else if (rawText) {
+          bodyInput.value = rawText;
+        }
+        updateDraftSignals();
+      };
+      textReader.readAsText(file);
+      renderAttachmentPreview();
+    } else {
+      if (!bodyInput.value.trim()) {
+        bodyInput.value = "Attached document: " + name + " (" + formatBytes(file.size) + ").";
+        updateDraftSignals();
+      }
+      renderAttachmentPreview();
+    }
+
+    showToast("Attached " + name + " as " + detectedType + ".");
+  }
+
+  function parseEmlHeaders(rawText) {
+    var fromMatch = /^From:\s*(.+)$/im.exec(rawText);
+    var toMatch = /^To:\s*(.+)$/im.exec(rawText);
+    var subjMatch = /^Subject:\s*(.+)$/im.exec(rawText);
+    if (fromMatch && !senderInput.value.trim()) senderInput.value = fromMatch[1].trim().slice(0, 80);
+    if (toMatch && !recipientInput.value.trim()) recipientInput.value = toMatch[1].trim().slice(0, 80);
+    if (subjMatch) titleInput.value = subjMatch[1].trim().slice(0, 140);
+    var splitIdx = rawText.search(/\r?\n\r?\n/);
+    bodyInput.value = (splitIdx !== -1 ? rawText.slice(splitIdx).trim() : rawText).slice(0, 3900);
+  }
+
+  function resizeImageIfNeeded(dataUrl, mime, callback) {
+    if (dataUrl.length < 220000 || mime === "image/svg+xml") {
+      callback(dataUrl);
+      return;
+    }
+    var img = new Image();
+    img.onload = function () {
+      var maxDim = 960;
+      var w = img.width;
+      var h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.round(h * (maxDim / w));
+          w = maxDim;
+        } else {
+          w = Math.round(w * (maxDim / h));
+          h = maxDim;
+        }
+      }
+      var canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      try {
+        callback(canvas.toDataURL("image/jpeg", 0.82));
+      } catch (err) {
+        callback(dataUrl);
+      }
+    };
+    img.onerror = function () { callback(dataUrl); };
+    img.src = dataUrl;
+  }
+
+  function renderAttachmentPreview() {
+    attachmentPreview.replaceChildren();
+    if (!pendingAttachment) {
+      attachmentPreview.classList.add("is-hidden");
+      return;
+    }
+    attachmentPreview.classList.remove("is-hidden");
+
+    if (pendingAttachment.mediaDataUrl && pendingAttachment.mimeType.indexOf("image/") === 0) {
+      var thumb = document.createElement("img");
+      thumb.className = "attachment-thumb";
+      thumb.src = pendingAttachment.mediaDataUrl;
+      thumb.alt = pendingAttachment.fileName;
+      attachmentPreview.appendChild(thumb);
+    } else {
+      var icon = document.createElement("div");
+      icon.className = "attachment-icon";
+      icon.textContent = captureType.toUpperCase();
+      attachmentPreview.appendChild(icon);
+    }
+
+    var info = document.createElement("div");
+    info.className = "attachment-info";
+    var nameEl = document.createElement("div");
+    nameEl.className = "attachment-name";
+    nameEl.textContent = pendingAttachment.fileName;
+    var sizeEl = document.createElement("div");
+    sizeEl.className = "attachment-size";
+    sizeEl.textContent = formatBytes(pendingAttachment.fileSize) || "Attached";
+    info.append(nameEl, sizeEl);
+
+    var removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "btn-ghost btn-sm";
+    removeBtn.textContent = "Remove";
+    removeBtn.addEventListener("click", function () {
+      pendingAttachment = null;
+      renderAttachmentPreview();
+    });
+
+    attachmentPreview.append(info, removeBtn);
   }
 
   function updateClearQuestion() {
@@ -719,14 +1108,14 @@
 
   function updateDraftSignals() {
     var len = bodyInput.value.length;
-    bodyCounter.textContent = len + " / 2000";
+    bodyCounter.textContent = len + " / 4000";
     var combined = (titleInput.value + " " + bodyInput.value).trim();
     if (combined.length < 12) {
       liveOverlapHint.classList.add("is-hidden");
       liveOverlapHint.textContent = "";
       return;
     }
-    var ranked = rankNotes(combined, notes, null);
+    var ranked = rankNotes(combined, notes, null, "all");
     if (!ranked.top) {
       liveOverlapHint.classList.add("is-hidden");
       liveOverlapHint.textContent = "";
@@ -734,18 +1123,7 @@
     }
     var count = 1 + ranked.forgotten.length;
     liveOverlapHint.classList.remove("is-hidden");
-    liveOverlapHint.textContent = "Live preview: overlaps with " + count + (count === 1 ? " stored note" : " stored notes") + " (closest: \"" + ranked.top.note.title + "\").";
-  }
-
-  function onTemplateClick(event) {
-    var kind = event.currentTarget.getAttribute("data-template");
-    var tpl = TEMPLATES[kind];
-    if (!tpl) return;
-    document.getElementById("note-kind").value = kind;
-    if (!titleInput.value.trim()) titleInput.value = tpl.title;
-    if (!bodyInput.value.trim()) bodyInput.value = tpl.body;
-    updateDraftSignals();
-    titleInput.focus();
+    liveOverlapHint.textContent = "Live match: overlaps " + count + (count === 1 ? " workspace item" : " workspace items") + " (closest: \"" + ranked.top.note.title + "\").";
   }
 
   function loadHistory() {
@@ -803,7 +1181,7 @@
       return;
     }
     pushHistory(question);
-    var ranked = rankNotes(question, notes, null);
+    var ranked = rankNotes(question, notes, null, askScope);
     renderComparison(ranked, "ask");
     revealAnswer();
   }
@@ -811,68 +1189,122 @@
   function onSave(event) {
     event.preventDefault();
     var title = titleInput.value.trim();
-    var project = document.getElementById("note-project").value.trim();
-    var kind = document.getElementById("note-kind").value.trim();
+    var project = document.getElementById("note-project").value.trim() || "General";
+    var kind = captureType === "Note" ? document.getElementById("note-kind").value.trim() : captureType;
     var body = bodyInput.value.trim();
-    if (!title || !project || !kind || !body) {
-      formError.textContent = "Add a title, a project, and a note.";
+
+    if (!title || (!body && !pendingAttachment)) {
+      formError.textContent = "Add a title and content (or attach a file).";
       saveStatus.textContent = "";
       if (!title) titleInput.focus();
-      else if (!project) document.getElementById("note-project").focus();
       else bodyInput.focus();
       return;
     }
     formError.textContent = "";
-    var note = {
+
+    var rawTags = tagsInput.value.split(",").map(function (t) { return t.trim(); }).filter(Boolean);
+    var item = {
       id: newId(),
+      sourceType: captureType,
       title: title,
       project: project,
       kind: kind,
-      body: body,
+      body: body || (pendingAttachment ? "Attached " + pendingAttachment.fileName : ""),
       date: todayISO(),
       added: true,
       pinned: false,
-      seq: Date.now()
+      seq: Date.now(),
+      tags: rawTags
     };
-    notes.push(note);
+
+    if (captureType === "Email") {
+      if (senderInput.value.trim()) item.sender = senderInput.value.trim();
+      if (recipientInput.value.trim()) item.recipient = recipientInput.value.trim();
+    } else if (captureType === "Message") {
+      if (msgSenderInput.value.trim()) item.sender = msgSenderInput.value.trim();
+      if (msgChannelInput.value.trim()) item.channel = msgChannelInput.value.trim();
+    }
+
+    if (pendingAttachment) {
+      item.fileName = pendingAttachment.fileName;
+      item.fileSize = pendingAttachment.fileSize;
+      item.mimeType = pendingAttachment.mimeType;
+      if (pendingAttachment.mediaDataUrl) item.mediaDataUrl = pendingAttachment.mediaDataUrl;
+      if (pendingAttachment.runtimeUrl) item.runtimeUrl = pendingAttachment.runtimeUrl;
+    }
+
+    notes.push(item);
     writeStore(notes);
     showStorageWarning();
     document.getElementById("add-form").reset();
-    document.getElementById("note-kind").value = "Bug report";
+    pendingAttachment = null;
+    renderAttachmentPreview();
+    setCaptureType(captureType);
     updateDraftSignals();
-    saveStatus.textContent = "Note saved.";
+    saveStatus.textContent = captureType + " added to workspace.";
     libraryStatus.textContent = "";
     fillProjects();
     renderStats();
     renderLibrary();
-    var ranked = rankNotes(title + " " + project + " " + kind + " " + body, notes, note.id);
+
+    var ranked = rankNotes(noteBlob(item), notes, item.id, "all");
     renderComparison(ranked, "add");
     revealAnswer();
-    showToast("Note saved to library.");
+    showToast(captureType + " saved.");
   }
 
   function newId() {
     var time = Date.now().toString(36);
     var rand = Math.random().toString(36).slice(2, 8);
-    return "user-" + time + "-" + rand;
+    return "item-" + time + "-" + rand;
   }
 
   function renderStats() {
-    var projectSet = new Set();
-    var fixesCount = 0;
+    var commsCount = 0;
+    var filesCount = 0;
+    var imagesCount = 0;
     var pinnedCount = 0;
-    var addedCount = 0;
     notes.forEach(function (note) {
-      projectSet.add(note.project);
-      if (note.kind === "Decision" || recordsFix(note)) fixesCount += 1;
+      var st = sourceTypeOf(note);
+      if (st === "Email" || st === "Message") commsCount += 1;
+      if (st === "Doc" || st === "PDF") filesCount += 1;
+      if (st === "Image") imagesCount += 1;
       if (note.pinned) pinnedCount += 1;
-      if (note.added) addedCount += 1;
     });
     document.getElementById("stat-total").textContent = String(notes.length);
-    document.getElementById("stat-projects").textContent = String(projectSet.size);
-    document.getElementById("stat-fixes").textContent = String(fixesCount);
+    document.getElementById("stat-comms").textContent = String(commsCount);
+    document.getElementById("stat-files").textContent = String(filesCount);
+    document.getElementById("stat-images").textContent = String(imagesCount);
     document.getElementById("stat-pinned").textContent = String(pinnedCount);
-    document.getElementById("stat-added").textContent = String(addedCount);
+  }
+
+  function renderSourceSubline(item) {
+    var st = sourceTypeOf(item);
+    var parts = [];
+    if (st === "Email" && (item.sender || item.recipient)) {
+      if (item.sender) parts.push(["From:", item.sender]);
+      if (item.recipient) parts.push(["To:", item.recipient]);
+    } else if (st === "Message" && (item.sender || item.channel)) {
+      if (item.sender) parts.push(["Sender:", item.sender]);
+      if (item.channel) parts.push(["Channel:", item.channel]);
+    }
+    if (item.fileName) {
+      var sizeStr = formatBytes(item.fileSize);
+      parts.push(["File:", item.fileName + (sizeStr ? " (" + sizeStr + ")" : "")]);
+    }
+    if (!parts.length) return null;
+
+    var bar = document.createElement("div");
+    bar.className = "source-subline";
+    parts.forEach(function (pair) {
+      var span = document.createElement("span");
+      var strong = document.createElement("strong");
+      strong.textContent = pair[0] + " ";
+      span.appendChild(strong);
+      span.appendChild(document.createTextNode(pair[1]));
+      bar.appendChild(span);
+    });
+    return bar;
   }
 
   function renderComparison(ranked, mode) {
@@ -885,29 +1317,27 @@
       forgottenCount.classList.add("is-hidden");
       var empty = document.createElement("p");
       empty.textContent = mode === "add"
-        ? "Nothing already stored shares enough words with this note. Echo will not invent a connection."
-        : "Nothing in the library shares enough words with that. Echo will not fill in a fact.";
+        ? "No existing emails, docs, PDFs, messages, images, or notes share enough keywords with this item yet."
+        : "No matching item found in the selected scope. Try switching to 'All sources' or different keywords.";
       answerBody.appendChild(empty);
       var noForgotten = document.createElement("p");
       noForgotten.className = "hint";
-      noForgotten.textContent = "No forgotten note, because nothing matched.";
+      noForgotten.textContent = "No earlier related items matched.";
       forgottenBody.appendChild(noForgotten);
       return;
     }
 
     answerActions.classList.remove("is-hidden");
 
-    var lead = document.createElement("p");
-    lead.textContent = mode === "add"
-      ? "Compared with the note you just saved, this is the closest note already in the library."
-      : "Closest match. Echo is quoting the note verbatim, not rewriting it.";
+    var topNote = ranked.top.note;
+    answerBody.appendChild(buildMetaRow(topNote));
 
     var matchBar = document.createElement("div");
     matchBar.className = "match-bar";
     var strength = document.createElement("span");
     strength.className = "match-strength";
     var n = ranked.top.shared.length;
-    strength.textContent = n + (n === 1 ? " shared word" : " shared words");
+    strength.textContent = n + (n === 1 ? " keyword match" : " keyword matches");
     matchBar.appendChild(strength);
     ranked.top.shared.forEach(function (tok) {
       var pill = document.createElement("span");
@@ -915,19 +1345,34 @@
       pill.textContent = tok;
       matchBar.appendChild(pill);
     });
+    answerBody.appendChild(matchBar);
+
+    var subline = renderSourceSubline(topNote);
+    if (subline) answerBody.appendChild(subline);
+
+    if (sourceTypeOf(topNote) === "Image" && (topNote.mediaDataUrl || topNote.runtimeUrl)) {
+      var mediaBox = document.createElement("div");
+      mediaBox.className = "card-media-box";
+      var img = document.createElement("img");
+      img.className = "card-thumb";
+      img.src = topNote.mediaDataUrl || topNote.runtimeUrl;
+      img.alt = topNote.title;
+      mediaBox.appendChild(img);
+      answerBody.appendChild(mediaBox);
+    }
 
     var quote = document.createElement("blockquote");
     fillQuote(quote, currentTopAnswer.sentences, ranked.tokens);
     var source = document.createElement("p");
     source.className = "source";
-    appendSource(source, ranked.top.note);
-    answerBody.append(lead, matchBar, quote, source);
+    appendSource(source, topNote);
+    answerBody.append(quote, source);
 
     if (!ranked.forgotten.length) {
       forgottenCount.classList.add("is-hidden");
       var none = document.createElement("p");
       none.className = "hint";
-      none.textContent = "No older note shared enough words beyond the closest match.";
+      none.textContent = "No earlier overlapping items beyond the top match.";
       forgottenBody.appendChild(none);
       return;
     }
@@ -946,10 +1391,10 @@
   function onCopyAnswer() {
     if (!currentTopAnswer) return;
     var note = currentTopAnswer.note;
-    var text = "\"" + currentTopAnswer.sentences.join(" ") + "\"\n— " + note.title + " (" + note.project + " · " + note.kind + " · " + formatDate(note.date) + ")";
+    var text = "\"" + currentTopAnswer.sentences.join(" ") + "\"\n— " + note.title + " (" + sourceTypeOf(note) + " · " + note.project + " · " + formatDate(note.date) + ")";
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        showToast("Quote & source copied.");
+        showToast("Excerpt copied.");
       }).catch(function () {
         showToast("Copy unavailable in this browser.");
       });
@@ -977,6 +1422,11 @@
 
     var title = document.createElement("h3");
     title.textContent = item.note.title;
+    card.append(head, title);
+
+    var subline = renderSourceSubline(item.note);
+    if (subline) card.appendChild(subline);
+
     var quote = document.createElement("blockquote");
     fillQuote(quote, excerptSentences(item.note, ranked.tokens), ranked.tokens);
     var why = document.createElement("p");
@@ -985,32 +1435,40 @@
     var source = document.createElement("p");
     source.className = "source";
     appendSource(source, item.note);
-    card.append(head, title, quote, why, source);
+    card.append(quote, why, source);
     return card;
   }
 
-  function kindClass(kind) {
-    var k = String(kind).toLowerCase();
-    if (k === "decision") return "kind-decision";
-    if (k === "bug report") return "kind-bug";
-    if (k === "project update") return "kind-update";
-    if (k === "lesson") return "kind-lesson";
-    return "kind-meeting";
+  function typeBadgeClass(st) {
+    var k = String(st).toLowerCase();
+    if (k === "email") return "type-email";
+    if (k === "message") return "type-message";
+    if (k === "doc") return "type-doc";
+    if (k === "pdf") return "type-pdf";
+    if (k === "image") return "type-image";
+    return "type-note";
   }
 
   function buildMetaRow(note) {
+    var st = sourceTypeOf(note);
     var meta = document.createElement("div");
     meta.className = "meta-row";
+
+    var typeBadge = document.createElement("span");
+    typeBadge.className = "type-badge " + typeBadgeClass(st);
+    typeBadge.textContent = st;
+    meta.appendChild(typeBadge);
 
     var proj = document.createElement("span");
     proj.className = "project-tag";
     proj.textContent = note.project;
     meta.appendChild(proj);
 
-    var kind = document.createElement("span");
-    kind.className = "kind-badge " + kindClass(note.kind);
-    kind.textContent = note.kind;
-    meta.appendChild(kind);
+    if (st === "Note" && note.kind && note.kind !== "Note") {
+      var kindChip = document.createElement("span");
+      kindChip.textContent = note.kind;
+      meta.appendChild(kindChip);
+    }
 
     meta.appendChild(timeEl(note.date));
 
@@ -1023,7 +1481,7 @@
     if (note.added) {
       var badge = document.createElement("span");
       badge.className = "you";
-      badge.textContent = "Added by you";
+      badge.textContent = "Added";
       meta.appendChild(badge);
     }
     return meta;
@@ -1057,7 +1515,7 @@
     var cite = document.createElement("cite");
     cite.textContent = note.title;
     parent.appendChild(cite);
-    parent.appendChild(document.createTextNode(" · " + note.project + " · " + note.kind + " · "));
+    parent.appendChild(document.createTextNode(" · " + sourceTypeOf(note) + " · " + note.project + " · "));
     parent.appendChild(timeEl(note.date));
   }
 
@@ -1098,6 +1556,16 @@
     filterProject.value = names.indexOf(previous) !== -1 ? previous : "";
   }
 
+  function onTypeFilterClick(event) {
+    filterSourceType = event.currentTarget.getAttribute("data-filter-type") || "";
+    var pills = document.querySelectorAll(".type-pill");
+    for (var i = 0; i < pills.length; i += 1) {
+      var active = (pills[i].getAttribute("data-filter-type") || "") === filterSourceType;
+      pills[i].classList.toggle("is-active", active);
+    }
+    onFilterChange();
+  }
+
   function setViewMode(mode) {
     viewMode = mode;
     viewGridBtn.classList.toggle("is-active", mode === "grid");
@@ -1114,34 +1582,37 @@
   }
 
   function updateClearFiltersBtn() {
-    var active = !!(filterInput.value.trim() || filterProject.value || filterKind.value || filterPinnedOnly || filterAddedOnly);
+    var active = !!(filterInput.value.trim() || filterProject.value || filterSourceType || filterPinnedOnly || filterAddedOnly);
     clearFiltersBtn.classList.toggle("is-hidden", !active);
   }
 
   function clearAllFilters() {
     filterInput.value = "";
     filterProject.value = "";
-    filterKind.value = "";
+    filterSourceType = "";
     filterPinnedOnly = false;
     filterAddedOnly = false;
     filterPinnedBtn.setAttribute("aria-pressed", "false");
     filterAddedBtn.setAttribute("aria-pressed", "false");
+    var pills = document.querySelectorAll(".type-pill");
+    for (var i = 0; i < pills.length; i += 1) {
+      pills[i].classList.toggle("is-active", (pills[i].getAttribute("data-filter-type") || "") === "");
+    }
     onFilterChange();
   }
 
   function renderLibrary() {
     var query = filterInput.value.trim().toLowerCase();
     var proj = filterProject.value;
-    var kind = filterKind.value;
     var sort = sortOrder.value;
 
     var visible = notes.filter(function (note) {
+      if (filterSourceType && sourceTypeOf(note) !== filterSourceType) return false;
       if (proj && note.project !== proj) return false;
-      if (kind && note.kind !== kind) return false;
       if (filterPinnedOnly && !note.pinned) return false;
       if (filterAddedOnly && !note.added) return false;
       if (!query) return true;
-      var hay = (note.title + " " + note.project + " " + note.kind + " " + note.body + " " + note.date + " " + formatDate(note.date)).toLowerCase();
+      var hay = (noteBlob(note) + " " + note.date + " " + formatDate(note.date)).toLowerCase();
       return hay.indexOf(query) !== -1;
     });
 
@@ -1158,12 +1629,12 @@
       return seqOf(b) - seqOf(a);
     });
 
-    libraryCount.textContent = (visible.length !== notes.length ? visible.length + " of " + notes.length : String(notes.length)) + " notes";
+    libraryCount.textContent = (visible.length !== notes.length ? visible.length + " of " + notes.length : String(notes.length)) + " items";
     libraryList.replaceChildren();
     if (!visible.length) {
       var empty = document.createElement("p");
       empty.className = "hint";
-      empty.textContent = notes.length ? "No note matches those filters." : "The library is empty.";
+      empty.textContent = notes.length ? "No workspace item matches those filters." : "The workspace is empty.";
       libraryList.appendChild(empty);
       return;
     }
@@ -1173,15 +1644,45 @@
   }
 
   function noteCard(note) {
+    var st = sourceTypeOf(note);
     var card = document.createElement("article");
     card.className = "note" + (note.pinned ? " is-pinned" : "");
 
     var meta = buildMetaRow(note);
     var title = document.createElement("h3");
     title.textContent = note.title;
+    card.append(meta, title);
+
+    var subline = renderSourceSubline(note);
+    if (subline) card.appendChild(subline);
+
+    if (st === "Image" && (note.mediaDataUrl || note.runtimeUrl)) {
+      var mediaBox = document.createElement("div");
+      mediaBox.className = "card-media-box";
+      var img = document.createElement("img");
+      img.className = "card-thumb";
+      img.src = note.mediaDataUrl || note.runtimeUrl;
+      img.alt = note.title;
+      mediaBox.appendChild(img);
+      card.appendChild(mediaBox);
+    }
+
     var body = document.createElement("p");
     body.className = "note-body-preview";
     body.textContent = note.body;
+    card.appendChild(body);
+
+    if (Array.isArray(note.tags) && note.tags.length) {
+      var tagRow = document.createElement("div");
+      tagRow.className = "tag-row";
+      note.tags.slice(0, 5).forEach(function (tag) {
+        var pill = document.createElement("span");
+        pill.className = "tag-pill";
+        pill.textContent = "#" + tag;
+        tagRow.appendChild(pill);
+      });
+      card.appendChild(tagRow);
+    }
 
     var actions = document.createElement("div");
     actions.className = "note-actions";
@@ -1190,7 +1691,7 @@
     openBtn.type = "button";
     openBtn.className = "btn-ghost btn-sm";
     openBtn.setAttribute("data-open", note.id);
-    openBtn.textContent = "Read & connections";
+    openBtn.textContent = st === "PDF" || st === "Image" ? "Preview & connections" : "Open & connections";
     actions.appendChild(openBtn);
 
     var pinBtn = document.createElement("button");
@@ -1211,7 +1712,7 @@
       actions.appendChild(button);
     }
 
-    card.append(meta, title, body, actions);
+    card.appendChild(actions);
     return card;
   }
 
@@ -1224,7 +1725,7 @@
     renderStats();
     renderLibrary();
     if (currentModalNoteId === id) renderModalContents(note);
-    showToast(note.pinned ? "Note pinned." : "Note unpinned.");
+    showToast(note.pinned ? "Item pinned." : "Item unpinned.");
   }
 
   function onLibraryClick(event) {
@@ -1257,9 +1758,9 @@
     fillProjects();
     renderStats();
     renderLibrary();
-    libraryStatus.textContent = "Note deleted.";
+    libraryStatus.textContent = "Item deleted.";
     saveStatus.textContent = "";
-    showToast("Note deleted.");
+    showToast("Item deleted.");
   }
 
   function openNoteModal(id) {
@@ -1274,10 +1775,12 @@
 
   function closeNoteModal() {
     modalEl.classList.add("is-hidden");
+    modalMedia.replaceChildren();
     currentModalNoteId = null;
   }
 
   function renderModalContents(note) {
+    var st = sourceTypeOf(note);
     modalMeta.replaceChildren(buildMetaRow(note));
     modalTitle.textContent = note.title;
     modalBodyText.textContent = note.body;
@@ -1285,8 +1788,38 @@
     modalPinBtn.setAttribute("aria-pressed", String(!!note.pinned));
     modalEditToggle.textContent = note.added ? "Edit" : "Copy & edit";
 
+    var subline = renderSourceSubline(note);
+    modalSubmeta.replaceChildren();
+    if (subline) {
+      modalSubmeta.appendChild(subline);
+      modalSubmeta.classList.remove("is-hidden");
+    } else {
+      modalSubmeta.classList.add("is-hidden");
+    }
+
+    var mediaSrc = note.runtimeUrl || note.mediaDataUrl || "";
+    modalMedia.replaceChildren();
+    if (st === "Image" && mediaSrc) {
+      var img = document.createElement("img");
+      img.src = mediaSrc;
+      img.alt = note.title;
+      modalMedia.appendChild(img);
+      modalMedia.classList.remove("is-hidden");
+    } else if (st === "PDF" && mediaSrc) {
+      var frame = document.createElement("iframe");
+      frame.className = "pdf-frame";
+      frame.src = mediaSrc;
+      frame.title = note.title;
+      modalMedia.appendChild(frame);
+      modalMedia.classList.remove("is-hidden");
+    } else {
+      modalMedia.classList.add("is-hidden");
+    }
+
+    modalDownloadBtn.classList.toggle("is-hidden", !(mediaSrc || note.fileName));
+
     modalRelatedList.replaceChildren();
-    var ranked = rankNotes(noteBlob(note), notes, note.id);
+    var ranked = rankNotes(noteBlob(note), notes, note.id, "all");
     var related = [];
     if (ranked.top) related.push(ranked.top);
     ranked.forgotten.forEach(function (item) {
@@ -1296,7 +1829,7 @@
     if (!related.length) {
       var none = document.createElement("p");
       none.className = "hint";
-      none.textContent = "No other notes in the library share enough keywords with this note.";
+      none.textContent = "No other workspace items share enough keywords with this item.";
       modalRelatedList.appendChild(none);
       return;
     }
@@ -1306,10 +1839,10 @@
       btn.type = "button";
       btn.className = "related-item";
       var topLine = document.createElement("strong");
-      topLine.textContent = item.note.title;
+      topLine.textContent = "[" + sourceTypeOf(item.note) + "] " + item.note.title;
       var subLine = document.createElement("span");
       subLine.className = "meta";
-      subLine.textContent = item.note.project + " · " + item.note.kind + " · " + formatDate(item.note.date) + " · Shared: " + item.shared.slice(0, 4).join(", ");
+      subLine.textContent = item.note.project + " · " + formatDate(item.note.date) + " · Shared: " + item.shared.slice(0, 4).join(", ");
       btn.append(topLine, subLine);
       btn.addEventListener("click", function () {
         openNoteModal(item.note.id);
@@ -1318,12 +1851,31 @@
     });
   }
 
+  function onDownloadModalFile() {
+    var note = notes.filter(function (item) { return item.id === currentModalNoteId; })[0];
+    if (!note) return;
+    var mediaSrc = note.runtimeUrl || note.mediaDataUrl;
+    var filename = note.fileName || (note.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".txt");
+    if (mediaSrc) {
+      var a = document.createElement("a");
+      a.href = mediaSrc;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast("Downloading " + filename);
+      return;
+    }
+    triggerDownload(filename, note.body, "text/plain;charset=utf-8");
+    showToast("Downloaded " + filename);
+  }
+
   function enterModalEdit() {
     var note = notes.filter(function (item) { return item.id === currentModalNoteId; })[0];
     if (!note) return;
     editTitle.value = note.added ? note.title : note.title + " (Copy)";
     editProject.value = note.project;
-    editKind.value = note.kind;
+    editTags.value = Array.isArray(note.tags) ? note.tags.join(", ") : "";
     editBody.value = note.body;
     editError.textContent = "";
     modalView.classList.add("is-hidden");
@@ -1343,35 +1895,34 @@
     if (!note) return;
     var title = editTitle.value.trim();
     var project = editProject.value.trim();
-    var kind = editKind.value.trim();
     var body = editBody.value.trim();
-    if (!title || !project || !kind || !body) {
-      editError.textContent = "All fields are required.";
+    var tags = editTags.value.split(",").map(function (t) { return t.trim(); }).filter(Boolean);
+    if (!title || !project || !body) {
+      editError.textContent = "Title, project, and content are required.";
       return;
     }
 
     if (note.added) {
       note.title = title;
       note.project = project;
-      note.kind = kind;
+      note.tags = tags;
       note.body = body;
-      showToast("Note updated.");
+      showToast("Item updated.");
     } else {
-      var copy = {
-        id: newId(),
-        title: title,
-        project: project,
-        kind: kind,
-        body: body,
-        date: todayISO(),
-        added: true,
-        pinned: false,
-        seq: Date.now()
-      };
+      var copy = sanitizeNote(note);
+      copy.id = newId();
+      copy.title = title;
+      copy.project = project;
+      copy.tags = tags;
+      copy.body = body;
+      copy.date = todayISO();
+      copy.added = true;
+      copy.pinned = false;
+      copy.seq = Date.now();
       notes.push(copy);
       currentModalNoteId = copy.id;
       note = copy;
-      showToast("Saved as a new editable note.");
+      showToast("Saved as editable copy.");
     }
 
     writeStore(notes);
@@ -1396,28 +1947,36 @@
   }
 
   function exportJSON() {
-    var filename = "echo-notes-" + todayISO() + ".json";
-    triggerDownload(filename, JSON.stringify(notes, null, 2), "application/json");
+    var filename = "echo-workspace-" + todayISO() + ".json";
+    var exportable = notes.map(function (item) {
+      var copy = sanitizeNote(item);
+      delete copy.runtimeUrl;
+      return copy;
+    });
+    triggerDownload(filename, JSON.stringify(exportable, null, 2), "application/json");
     showToast("Exported " + filename);
   }
 
   function exportMarkdown() {
-    var lines = ["# Echo Notebook", "", "Exported: " + formatDate(todayISO()), ""];
+    var lines = ["# Echo Workspace Export", "", "Exported: " + formatDate(todayISO()), ""];
     var ordered = notes.slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
       return seqOf(b) - seqOf(a);
     });
     ordered.forEach(function (note) {
-      lines.push("## " + note.title);
+      lines.push("## [" + sourceTypeOf(note) + "] " + note.title);
       lines.push("- **Project:** " + note.project);
-      lines.push("- **Kind:** " + note.kind);
       lines.push("- **Date:** " + formatDate(note.date));
-      if (note.pinned) lines.push("- **Pinned:** Yes");
+      if (note.sender) lines.push("- **Sender:** " + note.sender);
+      if (note.recipient) lines.push("- **To:** " + note.recipient);
+      if (note.channel) lines.push("- **Channel:** " + note.channel);
+      if (note.fileName) lines.push("- **File:** " + note.fileName);
+      if (note.tags && note.tags.length) lines.push("- **Tags:** " + note.tags.join(", "));
       lines.push("");
       lines.push(note.body);
       lines.push("");
     });
-    var filename = "echo-notes-" + todayISO() + ".md";
+    var filename = "echo-workspace-" + todayISO() + ".md";
     triggerDownload(filename, lines.join("\n"), "text/markdown;charset=utf-8");
     showToast("Exported " + filename);
   }
@@ -1430,18 +1989,18 @@
     reader.onload = function () {
       try {
         var parsed = JSON.parse(String(reader.result || ""));
-        if (!Array.isArray(parsed)) throw new Error("Expected a JSON array of notes.");
+        if (!Array.isArray(parsed)) throw new Error("Expected a JSON array.");
         var existingIds = new Set(notes.map(function (n) { return n.id; }));
         var imported = 0;
         parsed.filter(isNote).map(sanitizeNote).forEach(function (item) {
-          if (!item.title || !item.project || !item.kind || !item.body) return;
+          if (!item.title || !item.project || (!item.body && !item.fileName)) return;
           if (existingIds.has(item.id)) return;
           existingIds.add(item.id);
           notes.push(item);
           imported += 1;
         });
         if (!imported) {
-          showToast("No new valid notes found in file.");
+          showToast("No new valid items found.");
           return;
         }
         writeStore(notes);
@@ -1449,8 +2008,8 @@
         fillProjects();
         renderStats();
         renderLibrary();
-        libraryStatus.textContent = "Imported " + imported + (imported === 1 ? " note." : " notes.");
-        showToast("Imported " + imported + (imported === 1 ? " note." : " notes."));
+        libraryStatus.textContent = "Imported " + imported + (imported === 1 ? " item." : " items.");
+        showToast("Imported " + imported + (imported === 1 ? " item." : " items."));
       } catch (err) {
         showToast("Could not import JSON file.");
       }
@@ -1481,20 +2040,20 @@
     forgottenBody.replaceChildren();
     var answerHint = document.createElement("p");
     answerHint.className = "hint";
-    answerHint.textContent = "Ask a question, or save a note, and the closest matching excerpt will appear here.";
+    answerHint.textContent = "Ask a question or add an email, document, PDF, message, image, or note to see the closest match here.";
     var forgottenHint = document.createElement("p");
     forgottenHint.className = "hint";
-    forgottenHint.textContent = "Older notes that overlap a question or a new note, but were not the closest match, will show up here.";
+    forgottenHint.textContent = "Earlier emails, documents, PDFs, messages, images, or notes that overlap your query will appear here.";
     answerBody.appendChild(answerHint);
     forgottenBody.appendChild(forgottenHint);
-    libraryStatus.textContent = "Sample library restored.";
+    libraryStatus.textContent = "Default sample workspace restored.";
     saveStatus.textContent = "";
     formError.textContent = "";
-    showToast("Sample library restored.");
+    showToast("Sample workspace restored.");
   }
 
   function updateResetUi() {
-    resetButton.textContent = resetArmed ? "Confirm reset" : "Reset library";
+    resetButton.textContent = resetArmed ? "Confirm reset" : "Reset samples";
     resetCancel.classList.toggle("is-hidden", !resetArmed);
     resetHelp.classList.toggle("is-hidden", !resetArmed);
   }
